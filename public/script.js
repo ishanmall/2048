@@ -66,7 +66,6 @@ const SPRING_K = 240.0;       // Hooke's Law stiffness
 const DAMPING_ZETA = 0.76;    // Damping ratio
 const GRAVITY_Y = -28.0;      // Vertical gravity for merge hops & debris
 
-// High-contrast vibrant palette so numbers never blend into backgrounds
 const TILE_COLORS = {
   2:      { bg: '#e2e8f0', fg: '#0f172a', stroke: '#94a3b8' },
   4:      { bg: '#fef08a', fg: '#713f12', stroke: '#eab308' },
@@ -87,14 +86,26 @@ const TILE_COLORS = {
 const sfx = new SoundFX();
 
 /* ============================================================================
-   3. THREE.JS STUDIO SCENE & GOLD-TRIMMED 3D BOARD
+   3. THREE.JS STUDIO SCENE & FIXED RESPONSIVE CAMERA
    ============================================================================ */
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x0b0e14, 0.02);
+scene.fog = new THREE.FogExp2(0x0b0e14, 0.018);
 
 const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
-camera.position.set(0, 8.2, 5.8);
+
+function updateFixedCamera() {
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  const aspect = w / h;
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
+
+  // Keep full 3D board framed cleanly on both desktop and portrait mobile
+  const zoomFactor = aspect < 0.85 ? Math.min(1.85, 0.92 / aspect) : 1.0;
+  camera.position.set(0, 8.6 * zoomFactor, 5.4 * zoomFactor);
+  camera.lookAt(0, -0.15, 0.25);
+}
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(container.clientWidth, container.clientHeight);
@@ -105,13 +116,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
-const controls = new THREE.OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.07;
-controls.maxPolarAngle = Math.PI / 2.2;
-controls.minDistance = 5.5;
-controls.maxDistance = 16;
-controls.target.set(0, 0, 0.15);
+updateFixedCamera();
 
 // Studio Lighting
 scene.add(new THREE.AmbientLight(0xdce6f7, 0.65));
@@ -135,7 +140,7 @@ scene.add(rimLight);
 
 // Pedestal Table
 const tableMesh = new THREE.Mesh(
-  new THREE.CircleGeometry(18, 64),
+  new THREE.CircleGeometry(20, 64),
   new THREE.MeshStandardMaterial({ color: 0x0d1119, roughness: 0.78, metalness: 0.18 })
 );
 tableMesh.rotation.x = -Math.PI / 2;
@@ -659,7 +664,7 @@ function updateHUD() {
 
   if (score < 512) {
     dot.className = 'status-dot easy';
-    txt.textContent = 'Easy Mode — Arrow Keys / WASD';
+    txt.textContent = 'Easy Mode — Swipe / Mouse Drag / WASD';
   } else if (score < 2048) {
     dot.className = 'status-dot medium';
     txt.textContent = `Medium — Gravity Tilt (${nextGravity.name} in ${gravityCountdown})`;
@@ -698,7 +703,7 @@ function resetGame() {
 }
 
 /* ============================================================================
-   8. CONTROLS & EVENTS
+   8. MOUSE DRAG, TOUCH SWIPE & KEYBOARD CONTROLS
    ============================================================================ */
 document.getElementById('btn-restart').addEventListener('click', resetGame);
 document.getElementById('btn-rematch').addEventListener('click', resetGame);
@@ -716,10 +721,38 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// Unified Mouse Drag & Mobile Touch Swipe
+let dragActive = false;
+let dragStartX = 0;
+let dragStartY = 0;
+
+container.addEventListener('pointerdown', (e) => {
+  dragActive = true;
+  dragStartX = e.clientX;
+  dragStartY = e.clientY;
+});
+
+window.addEventListener('pointerup', (e) => {
+  if (!dragActive) return;
+  dragActive = false;
+  const dx = e.clientX - dragStartX;
+  const dy = e.clientY - dragStartY;
+  if (Math.hypot(dx, dy) < 28) return;
+
+  if (Math.abs(dx) > Math.abs(dy)) {
+    handleMove(0, dx > 0 ? 1 : -1);
+  } else {
+    handleMove(dy > 0 ? 1 : -1, 0);
+  }
+});
+
+window.addEventListener('pointercancel', () => {
+  dragActive = false;
+});
+
 window.addEventListener('resize', () => {
-  camera.aspect = container.clientWidth / container.clientHeight;
-  camera.updateProjectionMatrix();
   renderer.setSize(container.clientWidth, container.clientHeight);
+  updateFixedCamera();
 });
 
 /* ============================================================================
@@ -790,7 +823,6 @@ function animate() {
   boardGroup.rotation.x = boardTiltX;
   boardGroup.rotation.z = boardTiltZ;
 
-  controls.update();
   renderer.render(scene, camera);
 }
 
