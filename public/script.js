@@ -1,71 +1,149 @@
-// =========================================================================
-// 1. CONSTANTS & CLASSIC 2048 PALETTE
-// =========================================================================
-const GRID_SIZE = 4;          // Classic 4x4 2048 board
-const CELL_SPACING = 1.32;    // Distance between cell centers
-const TILE_SIZE = 1.14;       // Width & depth of each 3D tile
-const TILE_HEIGHT = 0.28;     // Thickness of each 3D tile
+/* ============================================================================
+   1. PROCEDURAL WEB AUDIO ENGINE
+   ============================================================================ */
+class SoundFX {
+  constructor() { this.ctx = null; }
+  init() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  }
+  play(type, pitchScale = 1) {
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    if (type === 'move') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(175, t);
+      osc.frequency.exponentialRampToValueAtTime(75, t + 0.06);
+      gain.gain.setValueAtTime(0.16, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      osc.start(t); osc.stop(t + 0.07);
+    } else if (type === 'merge') {
+      osc.type = 'sine';
+      const base = Math.min(880, 260 * pitchScale);
+      osc.frequency.setValueAtTime(base, t);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.45, t + 0.11);
+      gain.gain.setValueAtTime(0.22, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      osc.start(t); osc.stop(t + 0.14);
+    } else if (type === 'special') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(520, t);
+      osc.frequency.exponentialRampToValueAtTime(160, t + 0.2);
+      gain.gain.setValueAtTime(0.18, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.start(t); osc.stop(t + 0.22);
+    } else if (type === 'gameover') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(420, t);
+      osc.frequency.setValueAtTime(310, t + 0.14);
+      osc.frequency.setValueAtTime(210, t + 0.28);
+      gain.gain.setValueAtTime(0.22, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      osc.start(t); osc.stop(t + 0.5);
+    }
+  }
+}
+
+/* ============================================================================
+   2. HIGH-CONTRAST VIBRANT TILE PALETTE & PHYSICS CONSTANTS
+   ============================================================================ */
+const GRID_SIZE = 4;
+const CELL_SPACING = 1.32;
+const TILE_SIZE = 1.12;
+const TILE_HEIGHT = 0.28;
 
 // Physics Constants
-const SPRING_K = 240.0;       // Hooke's Law spring stiffness (N/m)
-const DAMPING_ZETA = 0.76;    // Damping ratio (snappy slide)
-const GRAVITY_Y = -28.0;      // Vertical gravity for merge hops & particles
+const SPRING_K = 240.0;       // Hooke's Law stiffness
+const DAMPING_ZETA = 0.76;    // Damping ratio
+const GRAVITY_Y = -28.0;      // Vertical gravity for merge hops & debris
 
+// High-contrast vibrant palette so numbers never blend into backgrounds
 const TILE_COLORS = {
-  2:      { bg: '#eee4da', fg: '#776e65' },
-  4:      { bg: '#ede0c8', fg: '#776e65' },
-  8:      { bg: '#f2b179', fg: '#f9f6f2' },
-  16:     { bg: '#f59563', fg: '#f9f6f2' },
-  32:     { bg: '#f67c5f', fg: '#f9f6f2' },
-  64:     { bg: '#f65e3b', fg: '#f9f6f2' },
-  128:    { bg: '#edcf72', fg: '#f9f6f2' },
-  256:    { bg: '#edcc61', fg: '#f9f6f2' },
-  512:    { bg: '#edc850', fg: '#f9f6f2' },
-  1024:   { bg: '#edc53f', fg: '#f9f6f2' },
-  2048:   { bg: '#edc22e', fg: '#f9f6f2' },
-  4096:   { bg: '#ff3b30', fg: '#ffffff' },
-  8192:   { bg: '#e11d48', fg: '#ffffff' },
-  16384:  { bg: '#be123c', fg: '#ffffff' },
+  2:      { bg: '#e2e8f0', fg: '#0f172a', stroke: '#94a3b8' },
+  4:      { bg: '#fef08a', fg: '#713f12', stroke: '#eab308' },
+  8:      { bg: '#fb923c', fg: '#ffffff', stroke: '#c2410c' },
+  16:     { bg: '#f97316', fg: '#ffffff', stroke: '#9a3412' },
+  32:     { bg: '#ef4444', fg: '#ffffff', stroke: '#991b1b' },
+  64:     { bg: '#dc2626', fg: '#fef08a', stroke: '#7f1d1d' },
+  128:    { bg: '#10b981', fg: '#ffffff', stroke: '#047857' },
+  256:    { bg: '#06b6d4', fg: '#ffffff', stroke: '#0e7490' },
+  512:    { bg: '#3b82f6', fg: '#ffffff', stroke: '#1d4ed8' },
+  1024:   { bg: '#8b5cf6', fg: '#ffffff', stroke: '#5b21b6' },
+  2048:   { bg: '#eab308', fg: '#0f172a', stroke: '#fef08a' },
+  4096:   { bg: '#ec4899', fg: '#ffffff', stroke: '#9d174d' },
+  8192:   { bg: '#d946ef', fg: '#ffffff', stroke: '#86198f' },
+  16384:  { bg: '#14b8a6', fg: '#042f2e', stroke: '#99f6e4' },
 };
 
-// =========================================================================
-// 2. THREE.JS 3D TABLETOP BOARD SCENE
-// =========================================================================
+const sfx = new SoundFX();
+
+/* ============================================================================
+   3. THREE.JS STUDIO SCENE & GOLD-TRIMMED 3D BOARD
+   ============================================================================ */
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0b0e14, 0.02);
 
-const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.set(0, 8.6, 5.4);
-camera.lookAt(0, -0.2, 0.2);
+const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+camera.position.set(0, 8.2, 5.8);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setSize(container.clientWidth, container.clientHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
-// Warm Tabletop Lighting
-scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.maxPolarAngle = Math.PI / 2.2;
+controls.minDistance = 5.5;
+controls.maxDistance = 16;
+controls.target.set(0, 0, 0.15);
 
-const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
-dirLight.position.set(5, 12, 7);
-dirLight.castShadow = true;
-dirLight.shadow.mapSize.width = 1024;
-dirLight.shadow.mapSize.height = 1024;
-dirLight.shadow.camera.near = 2;
-dirLight.shadow.camera.far = 25;
-dirLight.shadow.camera.left = -5;
-dirLight.shadow.camera.right = 5;
-dirLight.shadow.camera.top = 5;
-dirLight.shadow.camera.bottom = -5;
-scene.add(dirLight);
+// Studio Lighting
+scene.add(new THREE.AmbientLight(0xdce6f7, 0.65));
 
-const fillLight = new THREE.DirectionalLight(0xffe8c2, 0.3);
-fillLight.position.set(-6, 6, -5);
-scene.add(fillLight);
+const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.1);
+keyLight.position.set(6, 14, 8);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 2;
+keyLight.shadow.camera.far = 30;
+keyLight.shadow.camera.left = -5.5;
+keyLight.shadow.camera.right = 5.5;
+keyLight.shadow.camera.top = 5.5;
+keyLight.shadow.camera.bottom = -5.5;
+keyLight.shadow.bias = -0.0005;
+scene.add(keyLight);
 
-// Master 3D Board Group (tilts with torque physics!)
+const rimLight = new THREE.DirectionalLight(0x7aa2f7, 0.45);
+rimLight.position.set(-7, 8, -8);
+scene.add(rimLight);
+
+// Pedestal Table
+const tableMesh = new THREE.Mesh(
+  new THREE.CircleGeometry(18, 64),
+  new THREE.MeshStandardMaterial({ color: 0x0d1119, roughness: 0.78, metalness: 0.18 })
+);
+tableMesh.rotation.x = -Math.PI / 2;
+tableMesh.position.y = -0.45;
+tableMesh.receiveShadow = true;
+scene.add(tableMesh);
+
+// Master 3D Board Group (tilts with physics torque)
 const boardGroup = new THREE.Group();
 scene.add(boardGroup);
 
@@ -73,53 +151,45 @@ function gridToWorld(row, col) {
   const offset = (GRID_SIZE - 1) / 2;
   return new THREE.Vector3(
     (col - offset) * CELL_SPACING,
-    TILE_HEIGHT / 2 + 0.04,
+    TILE_HEIGHT / 2 + 0.03,
     (row - offset) * CELL_SPACING
   );
 }
 
 function build3DBoard() {
-  const boardWidth = GRID_SIZE * CELL_SPACING + 0.45;
+  const innerSize = GRID_SIZE * CELL_SPACING + 0.24;
+  const outerSize = innerSize + 0.56;
 
-  // Main 3D Board Base
-  const baseGeo = new THREE.BoxGeometry(boardWidth, 0.42, boardWidth);
-  const baseMat = new THREE.MeshStandardMaterial({
-    color: 0xbbada0,
-    roughness: 0.65,
-    metalness: 0.05
-  });
-  const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-  baseMesh.position.y = -0.21;
-  baseMesh.receiveShadow = true;
-  boardGroup.add(baseMesh);
+  // Dark Luxury Outer Frame
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x161c28, roughness: 0.42, metalness: 0.25 });
+  const frameMesh = new THREE.Mesh(new THREE.BoxGeometry(outerSize, 0.42, outerSize), frameMat);
+  frameMesh.position.y = -0.23;
+  frameMesh.receiveShadow = true;
+  boardGroup.add(frameMesh);
 
-  // Subtle Outer Rim
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0xa6988b, roughness: 0.7 });
-  const rimThick = 0.14;
-  const rimH = 0.12;
-  const half = boardWidth / 2;
+  // Gold Inlay Trim
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.85 });
+  const trimMesh = new THREE.Mesh(new THREE.BoxGeometry(innerSize + 0.14, 0.42, innerSize + 0.14), goldMat);
+  trimMesh.position.y = -0.22;
+  trimMesh.receiveShadow = true;
+  boardGroup.add(trimMesh);
 
-  const makeRim = (w, d, x, z) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, rimH, d), rimMat);
-    m.position.set(x, rimH / 2, z);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    boardGroup.add(m);
-  };
-  makeRim(boardWidth, rimThick, 0, -half + rimThick / 2);
-  makeRim(boardWidth, rimThick, 0, half - rimThick / 2);
-  makeRim(rimThick, boardWidth, -half + rimThick / 2, 0);
-  makeRim(rimThick, boardWidth, half - rimThick / 2, 0);
+  // Inner Slate Board Surface
+  const boardMat = new THREE.MeshStandardMaterial({ color: 0x1e2638, roughness: 0.55, metalness: 0.12 });
+  const boardMesh = new THREE.Mesh(new THREE.BoxGeometry(innerSize, 0.42, innerSize), boardMat);
+  boardMesh.position.y = -0.21;
+  boardMesh.receiveShadow = true;
+  boardGroup.add(boardMesh);
 
   // 16 Recessed Cell Slots
-  const slotGeo = new THREE.BoxGeometry(TILE_SIZE + 0.04, 0.04, TILE_SIZE + 0.04);
-  const slotMat = new THREE.MeshStandardMaterial({ color: 0xcdc1b4, roughness: 0.8 });
+  const slotGeo = new THREE.BoxGeometry(TILE_SIZE + 0.04, 0.03, TILE_SIZE + 0.04);
+  const slotMat = new THREE.MeshStandardMaterial({ color: 0x121722, roughness: 0.75 });
 
   for (let r = 0; r < GRID_SIZE; r++) {
     for (let c = 0; c < GRID_SIZE; c++) {
       const slot = new THREE.Mesh(slotGeo, slotMat);
       const pos = gridToWorld(r, c);
-      slot.position.set(pos.x, 0.01, pos.z);
+      slot.position.set(pos.x, 0.005, pos.z);
       slot.receiveShadow = true;
       boardGroup.add(slot);
     }
@@ -128,16 +198,16 @@ function build3DBoard() {
 
 build3DBoard();
 
-// =========================================================================
-// 3. TEXTURE CACHE & 3D TILE FACTORY
-// =========================================================================
+/* ============================================================================
+   4. CRISP HIGH-CONTRAST TILE TEXTURES
+   ============================================================================ */
 const textureCache = new Map();
 const sharedTileGeo = new THREE.BoxGeometry(TILE_SIZE, TILE_HEIGHT, TILE_SIZE);
 
 function getTileStyle(value, type) {
-  if (type === 'obstacle') return { bg: '#3c3a32', fg: '#ff6b6b' };
-  if (value < 0) return { bg: '#2e1065', fg: '#f472b6' };
-  return TILE_COLORS[value] || { bg: '#ff1e42', fg: '#ffffff' };
+  if (type === 'obstacle') return { bg: '#1e293b', fg: '#f87171', stroke: '#ef4444' };
+  if (value < 0) return { bg: '#3b0764', fg: '#f472b6', stroke: '#e879f9' };
+  return TILE_COLORS[value] || { bg: '#f43f5e', fg: '#ffffff', stroke: '#fda4af' };
 }
 
 function getTileTopTexture(value, type, unstableMoves) {
@@ -152,31 +222,36 @@ function getTileTopTexture(value, type, unstableMoves) {
   const style = getTileStyle(value, type);
   const label = type === 'obstacle' ? 'LOCK' : String(value);
 
-  // Tile surface
+  // Vibrant Tile Background
   ctx.fillStyle = style.bg;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Border highlight (orange for radioactive unstable tiles)
-  ctx.strokeStyle = unstableMoves > 0 ? '#f59e0b' : 'rgba(255,255,255,0.22)';
-  ctx.lineWidth = unstableMoves > 0 ? 18 : 10;
+  // Crisp Inner Frame Border
+  ctx.strokeStyle = unstableMoves > 0 ? '#f59e0b' : style.stroke;
+  ctx.lineWidth = unstableMoves > 0 ? 18 : 12;
   ctx.strokeRect(8, 8, 240, 240);
 
-  // Crisp number text
-  ctx.fillStyle = style.fg;
-  let fontSize = 112;
-  if (label.length === 3) fontSize = 90;
-  else if (label.length === 4) fontSize = 72;
-  else if (label.length >= 5) fontSize = 54;
+  // High-Contrast Number with Subtle Drop Shadow
+  let fontSize = 116;
+  if (label.length === 3) fontSize = 94;
+  else if (label.length === 4) fontSize = 74;
+  else if (label.length >= 5) fontSize = 56;
 
-  ctx.font = `800 ${fontSize}px Segoe UI, sans-serif`;
+  ctx.font = `900 ${fontSize}px Inter, Segoe UI, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, 128, unstableMoves > 0 ? 110 : 128);
 
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = style.fg;
+  ctx.fillText(label, 128, unstableMoves > 0 ? 108 : 130);
+
+  ctx.shadowColor = 'transparent';
   if (unstableMoves > 0) {
-    ctx.fillStyle = '#b45309';
+    ctx.fillStyle = '#fef08a';
     ctx.font = '800 34px monospace';
-    ctx.fillText(`☢ ${unstableMoves}`, 128, 200);
+    ctx.fillText(`☢ ${unstableMoves}`, 128, 202);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -189,27 +264,26 @@ function createTileMaterials(value, type, unstableMoves) {
   const style = getTileStyle(value, type);
   const sideMat = new THREE.MeshStandardMaterial({
     color: style.bg,
-    roughness: 0.45,
-    metalness: value < 0 ? 0.4 : 0.05
+    roughness: 0.38,
+    metalness: value < 0 ? 0.45 : 0.1
   });
   const topMat = new THREE.MeshStandardMaterial({
     map: getTileTopTexture(value, type, unstableMoves),
-    roughness: 0.35,
-    metalness: value < 0 ? 0.35 : 0.05
+    roughness: 0.3,
+    metalness: value < 0 ? 0.35 : 0.08
   });
-  // BoxGeometry face order: +x, -x, +y (top), -y (bottom), +z, -z
   return [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
 }
 
-// =========================================================================
-// 4. MATH & PHYSICS FORMULAS (EASY START -> HARD LATER)
-// =========================================================================
+/* ============================================================================
+   5. MATH & PHYSICS FORMULAS (EASY START -> HARD LATER)
+   ============================================================================ */
 // Logistic Difficulty Curve: D(S) = 1 / (1 + e^(-k*(S - S0)))
-function computeDifficulty(score) {
-  return 1 / (1 + Math.exp(-0.0018 * (score - 1400)));
+function computeDifficulty(s) {
+  return 1 / (1 + Math.exp(-0.0018 * (s - 1400)));
 }
 
-// Logarithmic Tile Mass: m = 1 + 0.16 * log2(|value|)
+// Logarithmic Mass: m = 1 + 0.16 * log2(|value|)
 function computeMass(value, type) {
   if (type === 'obstacle') return 8.0;
   return 1.0 + 0.16 * Math.log2(Math.max(2, Math.abs(value)));
@@ -220,18 +294,17 @@ function computeDecayLambda(diff) {
   return diff < 0.45 ? 0 : (diff - 0.45) * 0.38;
 }
 
-// =========================================================================
-// 5. GAME STATE, UNDO STACK & PARTICLES
-// =========================================================================
+/* ============================================================================
+   6. GAME STATE, UNDO STACK & PARTICLES
+   ============================================================================ */
 let grid = [];
 let tiles = [];
 let particles = [];
 let undoStack = [];
 let score = 0;
-let bestScore = Number(localStorage.getItem('3d2048_board_best') || 0);
+let bestScore = Number(localStorage.getItem('3d2048_studio_best') || 0);
 let maxTile = 2;
 let gameOver = false;
-let lastKineticEnergy = 0;
 
 // Board Torque Tilt Physics
 let boardTiltX = 0, boardTiltZ = 0;
@@ -260,7 +333,7 @@ function createTile(row, col, value, type = 'normal', unstableMoves = 0) {
   const tile = {
     row, col,
     value,
-    type, // 'normal' | 'obstacle'
+    type,
     unstableMoves,
     obstacleTTL: type === 'obstacle' ? 3 : 0,
     mesh,
@@ -288,20 +361,19 @@ function removeTile(tile) {
   tiles = tiles.filter(t => t !== tile);
 }
 
-// Projectile Particle Burst on Merge
-const particleGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+const particleGeo = new THREE.BoxGeometry(0.13, 0.13, 0.13);
 function spawnExplosion(worldPos, colorHex, count = 12) {
   for (let i = 0; i < count; i++) {
     const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 });
     const mesh = new THREE.Mesh(particleGeo, mat);
-    mesh.position.set(worldPos.x, worldPos.y + 0.15, worldPos.z);
+    mesh.position.set(worldPos.x, worldPos.y + 0.16, worldPos.z);
     boardGroup.add(mesh);
 
     const angle = Math.random() * Math.PI * 2;
-    const speed = 1.8 + Math.random() * 3.2;
+    const speed = 1.8 + Math.random() * 3.4;
     const vel = new THREE.Vector3(
       Math.cos(angle) * speed,
-      3.5 + Math.random() * 3.5,
+      3.8 + Math.random() * 3.2,
       Math.sin(angle) * speed
     );
     particles.push({ mesh, vel, life: 0.55, maxLife: 0.55 });
@@ -316,9 +388,9 @@ function showToast(msg) {
   showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
 }
 
-// =========================================================================
-// 6. CORE 4x4 2048 LOGIC + PROGRESSIVE DIFFICULTY
-// =========================================================================
+/* ============================================================================
+   7. CORE 4x4 2048 ENGINE + PROGRESSIVE DIFFICULTY
+   ============================================================================ */
 function getEmptyCells() {
   const empty = [];
   for (let r = 0; r < GRID_SIZE; r++)
@@ -377,7 +449,7 @@ function undoMove() {
   maxTile = snap.maxTile;
   gravityCountdown = snap.gravityCountdown;
   gameOver = false;
-  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('gameover-modal').classList.add('hidden');
 
   for (let r = 0; r < GRID_SIZE; r++) {
     for (let c = 0; c < GRID_SIZE; c++) {
@@ -394,17 +466,17 @@ function undoMove() {
 function handleMove(dr, dc, isGravityPulse = false) {
   if (gameOver) return;
 
-  // Apply physical torque impulse to the 3D board in the swipe direction
+  // Physical torque impulse on board
   boardTiltVelX += dr * 1.15;
   boardTiltVelZ -= dc * 1.15;
 
   if (!isGravityPulse) saveUndoSnapshot();
 
   let moved = false;
-  let moveKineticEnergy = 0;
+  let mergedAny = false;
+  let highestMerge = 2;
 
   for (let line = 0; line < GRID_SIZE; line++) {
-    // Build coordinates from LEADING edge (destination) to TRAILING edge
     const coords = [];
     for (let i = 0; i < GRID_SIZE; i++) {
       let r, c;
@@ -418,7 +490,6 @@ function handleMove(dr, dc, isGravityPulse = false) {
       coords.push([r, c]);
     }
 
-    // Split line by any locked obstacle tiles
     let segStart = 0;
     while (segStart < GRID_SIZE) {
       const [sr, sc] = coords[segStart];
@@ -448,17 +519,12 @@ function handleMove(dr, dc, isGravityPulse = false) {
         const next = segTiles[i + 1];
 
         if (next && curr.value === next.value) {
-          // Standard 2048 Merge
           curr.value *= 2;
           curr.unstableMoves = 0;
           score += Math.abs(curr.value);
           if (curr.value > maxTile) maxTile = curr.value;
+          if (curr.value > highestMerge) highestMerge = curr.value;
 
-          // Kinetic Energy: Ek = 0.5 * m * v^2
-          const vImpact = 4.2 + Math.log2(Math.abs(curr.value));
-          moveKineticEnergy += 0.5 * (curr.mass + next.mass) * vImpact * vImpact;
-
-          // Physical 3D Hop upward on merge!
           curr.vel.y = 5.4;
           curr.scaleVel = 5.5;
           updateTileVisual(curr);
@@ -466,16 +532,16 @@ function handleMove(dr, dc, isGravityPulse = false) {
           result.push({ tile: curr, merged: true, color: getTileStyle(curr.value, 'normal').bg });
           i++;
           moved = true;
+          mergedAny = true;
         } else if (next && curr.value + next.value === 0) {
-          // Anti-Matter Annihilation
           const bonus = Math.abs(curr.value) * 4;
           score += bonus;
-          moveKineticEnergy += 120.0;
           const mid = curr.pos.clone().lerp(next.pos, 0.5);
           spawnExplosion(mid, '#f472b6', 20);
           removeTile(curr);
           removeTile(next);
-          showToast(`⚡ ANNIHILATION! +${bonus} E=mc² Bonus`);
+          sfx.play('special');
+          showToast(`⚡ Anti-Matter Annihilation! +${bonus}`);
           i++;
           moved = true;
         } else {
@@ -506,9 +572,10 @@ function handleMove(dr, dc, isGravityPulse = false) {
     return;
   }
 
-  if (moveKineticEnergy > 0) lastKineticEnergy = moveKineticEnergy;
+  if (mergedAny) sfx.play('merge', 0.8 + Math.log2(highestMerge) * 0.14);
+  else sfx.play('move');
 
-  // Update Radioactive Decay & Locked Obstacles
+  // Radioactive Decay & Locked Obstacles
   const toRemove = [];
   for (const t of tiles) {
     if (t.type === 'obstacle') {
@@ -520,7 +587,8 @@ function handleMove(dr, dc, isGravityPulse = false) {
         t.type = 'obstacle';
         t.value = 0;
         t.obstacleTTL = 3;
-        spawnExplosion(t.pos, '#3c3a32', 10);
+        spawnExplosion(t.pos, '#ef4444', 10);
+        sfx.play('special');
         showToast('☢ Tile decayed into a Locked Block!');
       }
       updateTileVisual(t);
@@ -528,7 +596,7 @@ function handleMove(dr, dc, isGravityPulse = false) {
   }
   for (const t of toRemove) {
     grid[t.row][t.col] = null;
-    spawnExplosion(t.pos, '#bbada0', 8);
+    spawnExplosion(t.pos, '#d4af37', 8);
     removeTile(t);
   }
 
@@ -542,14 +610,14 @@ function handleMove(dr, dc, isGravityPulse = false) {
       const diff = computeDifficulty(score);
       gravityCountdown = Math.max(4, Math.round(8 - diff * 3));
       nextGravity = TILT_DIRS[Math.floor(Math.random() * TILT_DIRS.length)];
-      showToast(`⚖️ BOARD TILT GRAVITY: ${g.name}`);
+      showToast(`⚖️ Gravity Tilt: ${g.name}`);
       setTimeout(() => handleMove(g.dr, g.dc, true), 260);
     }
   }
 
   if (score > bestScore) {
     bestScore = score;
-    localStorage.setItem('3d2048_board_best', bestScore);
+    localStorage.setItem('3d2048_studio_best', bestScore);
   }
 
   updateHUD();
@@ -575,39 +643,32 @@ function checkGameOver() {
   }
 
   gameOver = true;
-  document.getElementById('overlay-title').textContent = maxTile >= 2048 ? '2048 REACHED!' : 'GAME OVER';
-  document.getElementById('overlay-msg').textContent = `Final Score: ${score} | Max Tile: ${maxTile}`;
-  document.getElementById('overlay').classList.add('show');
+  sfx.play('gameover');
+  document.getElementById('gameover-title').textContent = maxTile >= 2048 ? '2048 Reached!' : 'Game Over';
+  document.getElementById('gameover-sub').textContent = `Final Score: ${score} | Max Tile: ${maxTile}`;
+  document.getElementById('gameover-modal').classList.remove('hidden');
 }
 
 function updateHUD() {
-  const diff = computeDifficulty(score);
-  const lambda = computeDecayLambda(diff);
-
   document.getElementById('score').textContent = score;
   document.getElementById('best').textContent = bestScore;
   document.getElementById('max-tile').textContent = maxTile;
 
-  document.getElementById('tel-diff').textContent = diff.toFixed(3);
-  document.getElementById('tel-ke').textContent = `${lastKineticEnergy.toFixed(1)} J`;
-  document.getElementById('tel-decay').textContent = lambda.toFixed(3);
+  const dot = document.getElementById('tier-dot');
+  const txt = document.getElementById('tier-text');
 
-  const gravEl = document.getElementById('tel-grav');
-  gravEl.textContent = score < 512 ? 'OFF (Easy)' : `${nextGravity.name} in ${gravityCountdown}`;
-
-  const badge = document.getElementById('tier-badge');
-  badge.className = 'tier-badge';
   if (score < 512) {
-    badge.textContent = 'TIER 1: EASY — Pure 3D Spring Physics';
+    dot.className = 'status-dot easy';
+    txt.textContent = 'Easy Mode — Arrow Keys / WASD';
   } else if (score < 2048) {
-    badge.classList.add('warn');
-    badge.textContent = 'TIER 2: MEDIUM — Board Tilt Gravity Active';
+    dot.className = 'status-dot medium';
+    txt.textContent = `Medium — Gravity Tilt (${nextGravity.name} in ${gravityCountdown})`;
   } else if (score < 4096) {
-    badge.classList.add('warn');
-    badge.textContent = 'TIER 3: HARD — Radioactive Decay Active';
+    dot.className = 'status-dot hard';
+    txt.textContent = 'Hard — Radioactive Decay Active';
   } else {
-    badge.classList.add('danger');
-    badge.textContent = 'TIER 4: EXTREME — Harmonic Sway & Anti-Matter';
+    dot.className = 'status-dot extreme';
+    txt.textContent = 'Extreme — Harmonic Sway & Anti-Matter';
   }
 }
 
@@ -625,21 +686,24 @@ function resetGame() {
   score = 0;
   maxTile = 2;
   gameOver = false;
-  lastKineticEnergy = 0;
   gravityCountdown = 7;
   nextGravity = TILT_DIRS[0];
   boardTiltX = 0; boardTiltZ = 0;
   boardTiltVelX = 0; boardTiltVelZ = 0;
 
-  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('gameover-modal').classList.add('hidden');
   spawnRandomTile();
   spawnRandomTile();
   updateHUD();
 }
 
-// =========================================================================
-// 7. KEYBOARD & TOUCH SWIPE CONTROLS
-// =========================================================================
+/* ============================================================================
+   8. CONTROLS & EVENTS
+   ============================================================================ */
+document.getElementById('btn-restart').addEventListener('click', resetGame);
+document.getElementById('btn-rematch').addEventListener('click', resetGame);
+document.getElementById('btn-undo').addEventListener('click', undoMove);
+
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   switch (e.key.toLowerCase()) {
@@ -652,38 +716,21 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-let touchStartX = 0, touchStartY = 0;
-container.addEventListener('pointerdown', (e) => {
-  touchStartX = e.clientX;
-  touchStartY = e.clientY;
-});
-container.addEventListener('pointerup', (e) => {
-  const dx = e.clientX - touchStartX;
-  const dy = e.clientY - touchStartY;
-  if (Math.hypot(dx, dy) < 30) return;
-  if (Math.abs(dx) > Math.abs(dy)) {
-    handleMove(0, dx > 0 ? 1 : -1);
-  } else {
-    handleMove(dy > 0 ? 1 : -1, 0);
-  }
-});
-
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.aspect = container.clientWidth / container.clientHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(container.clientWidth, container.clientHeight);
 });
 
-// =========================================================================
-// 8. PHYSICS INTEGRATION LOOP (SEMI-IMPLICIT EULER)
-// =========================================================================
-let lastTime = performance.now();
+/* ============================================================================
+   9. 60 FPS PHYSICS & RENDER LOOP
+   ============================================================================ */
+const clock = new THREE.Clock();
 let elapsed = 0;
 
-function animate(now) {
+function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min((now - lastTime) / 1000, 0.05);
-  lastTime = now;
+  const dt = Math.min(0.05, clock.getDelta());
   elapsed += dt;
 
   // 1. Tile Spring-Damper Sliding (X, Z) + Vertical Gravity Hop (Y)
@@ -698,7 +745,6 @@ function animate(now) {
     t.pos.x += t.vel.x * dt;
     t.pos.z += t.vel.z * dt;
 
-    // Vertical hop under gravity: y(t) = y0 + vy*t + 0.5*g*t^2
     if (t.pos.y > t.baseY || t.vel.y > 0) {
       t.vel.y += GRAVITY_Y * dt;
       t.pos.y += t.vel.y * dt;
@@ -709,7 +755,6 @@ function animate(now) {
     }
     t.mesh.position.copy(t.pos);
 
-    // Elastic scale pop
     const fScale = -240 * (t.scale - t.targetScale) - 18 * t.scaleVel;
     t.scaleVel += fScale * dt;
     t.scale = Math.max(0.05, t.scale + t.scaleVel * dt);
@@ -745,9 +790,9 @@ function animate(now) {
   boardGroup.rotation.x = boardTiltX;
   boardGroup.rotation.z = boardTiltZ;
 
+  controls.update();
   renderer.render(scene, camera);
 }
 
-// Initialize
 resetGame();
-requestAnimationFrame(animate);
+animate();

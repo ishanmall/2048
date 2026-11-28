@@ -3,65 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D 2048 Board Game — Physics & Math Edition</title>
+  <title>3D 2048</title>
   <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 </head>
 <body>
-  <div id="canvas-container"></div>
-  <div id="toast"></div>
+  <main id="viewport-wrap">
+    <div id="canvas-container"></div>
+    <div id="toast"></div>
 
-  <div class="hud-top">
-    <div class="brand-panel">
-      <h1>2048 <span class="badge-3d">3D BOARD</span></h1>
-      <p class="subtitle">Arrow Keys / WASD / Swipe to slide tiles</p>
-      <div class="action-row">
-        <button class="btn-action" onclick="resetGame()">RESTART</button>
-        <button class="btn-action btn-undo" onclick="undoMove()">UNDO</button>
+    <!-- Minimal Floating Top Controls (Chess UI Style) -->
+    <div id="top-controls">
+      <div class="control-bar">
+        <div class="score-chip">
+          <span class="chip-label">SCORE</span>
+          <span class="chip-val" id="score">0</span>
+        </div>
+        <div class="score-chip">
+          <span class="chip-label">BEST</span>
+          <span class="chip-val" id="best">0</span>
+        </div>
+        <div class="score-chip">
+          <span class="chip-label">MAX</span>
+          <span class="chip-val" id="max-tile">2</span>
+        </div>
+        <button class="ctrl-btn" id="btn-undo">Undo</button>
+        <button class="ctrl-btn restart" id="btn-restart">Restart</button>
       </div>
-    </div>
 
-    <div class="scores-panel">
-      <div class="score-box">
-        <span class="label">SCORE</span>
-        <span class="value" id="score">0</span>
-      </div>
-      <div class="score-box">
-        <span class="label">BEST</span>
-        <span class="value" id="best">0</span>
-      </div>
-      <div class="score-box">
-        <span class="label">MAX TILE</span>
-        <span class="value" id="max-tile">2</span>
-      </div>
-    </div>
-  </div>
-
-  <div class="hud-bottom">
-    <div class="telemetry-panel">
-      <div class="tier-header">
-        <span id="tier-badge" class="tier-badge">TIER 1: EASY — Pure 3D Spring Physics</span>
-      </div>
-      <div class="formula-grid">
-        <div class="formula-item">
-          <span class="f-label">Difficulty D(S) = 1/(1+e⁻ᵏ⁽ˢ⁻ˢ⁰⁾)</span>
-          <span class="f-val" id="tel-diff">0.08</span>
-        </div>
-        <div class="formula-item">
-          <span class="f-label">Impact Energy Eₖ = ½mv²</span>
-          <span class="f-val" id="tel-ke">0.0 J</span>
-        </div>
-        <div class="formula-item">
-          <span class="f-label">Board Tilt Gravity (g·sinθ)</span>
-          <span class="f-val" id="tel-grav">OFF (Easy)</span>
-        </div>
-        <div class="formula-item">
-          <span class="f-label">Decay Rate λ</span>
-          <span class="f-val" id="tel-decay">0.000</span>
+      <div class="status-row">
+        <div class="status-pill">
+          <span class="status-dot easy" id="tier-dot"></span>
+          <span id="tier-text">Easy Mode — Arrow Keys / WASD</span>
         </div>
       </div>
     </div>
 
-    <div class="dpad-panel">
+    <!-- Compact On-Screen D-Pad for Mobile & Mouse -->
+    <div id="dpad-wrap">
       <div></div>
       <button class="dpad-btn" onclick="handleMove(-1, 0)">▲</button>
       <div></div>
@@ -69,17 +49,17 @@
       <button class="dpad-btn" onclick="handleMove(1, 0)">▼</button>
       <button class="dpad-btn" onclick="handleMove(0, 1)">▶</button>
     </div>
-  </div>
+  </main>
 
-  <div id="overlay">
-    <div class="overlay-card">
-      <h2 id="overlay-title">GAME OVER</h2>
-      <p id="overlay-msg">No valid moves remaining.</p>
-      <button class="btn-action" onclick="resetGame()">PLAY AGAIN</button>
+  <!-- Game Over Modal -->
+  <div id="gameover-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2 id="gameover-title">Game Over</h2>
+      <p id="gameover-sub">No valid moves remaining.</p>
+      <button id="btn-rematch" class="ctrl-btn restart">Play Again</button>
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
