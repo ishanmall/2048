@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 2048 — Physics & Math Edition</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="toast"></div>
+
+  <div class="hud-top">
+    <div class="panel">
+      <h1>3D 2048 // PHYSICS ENGINE</h1>
+      <div class="stats">
+        <div class="stat-box">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="score">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Best</span>
+          <span class="stat-value" id="best">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Max Tile</span>
+          <span class="stat-value" id="max-tile">2</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Moves</span>
+          <span class="stat-value" id="moves">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel telemetry">
+      <h2>Live Physics & Math Telemetry</h2>
+      <div class="formula-row">
+        <span class="formula-name">Difficulty D(S) = 1/(1+e⁻ᵏ⁽ˢ⁻ˢ⁰⁾)</span>
+        <span class="formula-val" id="tel-diff">0.12</span>
+      </div>
+      <div class="formula-row">
+        <span class="formula-name">Last Kinetic Energy ½mv²</span>
+        <span class="formula-val" id="tel-ke">0.0 J</span>
+      </div>
+      <div class="formula-row">
+        <span class="formula-name">Gravity Pulse (g-Vector)</span>
+        <span class="formula-val" id="tel-grav">OFF (Easy)</span>
+      </div>
+      <div class="formula-row">
+        <span class="formula-name">Decay Constant λ</span>
+        <span class="formula-val" id="tel-decay">0.000</span>
+      </div>
+      <div id="tier-badge" class="tier-badge">TIER 1: EASY — Pure 3D Spring Physics</div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="panel">
+      <div class="controls-grid">
+        <button class="btn-x" onclick="handleMove(-1,0,0)">-X (A)</button>
+        <button class="btn-y" onclick="handleMove(0,1,0)">+Y (E / ↑)</button>
+        <button class="btn-x" onclick="handleMove(1,0,0)">+X (D)</button>
+        <button class="btn-z" onclick="handleMove(0,0,-1)">-Z (W)</button>
+        <button class="btn-y" onclick="handleMove(0,-1,0)">-Y (Q / ↓)</button>
+        <button class="btn-z" onclick="handleMove(0,0,1)">+Z (S)</button>
+      </div>
+      <button class="btn-reset" onclick="resetGame()">Restart Simulation (R)</button>
+    </div>
+
+    <div class="panel legend">
+      <b>Mouse Drag:</b> Orbit 3D Cube | <b>Scroll:</b> Zoom<br>
+      <span class="dot" style="background:#ff6b6b"></span><b>X-Axis:</b> A / D  
+      <span class="dot" style="background:#50fa7b"></span><b>Y-Axis:</b> E / Q  
+      <span class="dot" style="background:#66b2ff"></span><b>Z-Axis:</b> W / S<br>
+      <b>Scaling Rules:</b><br>
+      • <b>0–127:</b> Easy Mode (only 2s & 4s)<br>
+      • <b>128+:</b> Periodic 3D Gravity Pulses<br>
+      • <b>512+:</b> Radioactive Decay (orange wireframe → dark block)<br>
+      • <b>1024+:</b> Harmonic Oscillation + Anti-Matter (-v annihilates +v)
+    </div>
+  </div>
+
+  <div id="overlay">
+    <h2 id="overlay-title">SYSTEM COLLAPSE</h2>
+    <p id="overlay-msg">No valid 3D merges remain.</p>
+    <button onclick="resetGame()">Reinitialize Cube</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

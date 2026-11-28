@@ -1,0 +1,271 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+body {
+  background: radial-gradient(circle at center, #141829 0%, #090b12 100%);
+  color: #e6ecff;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+}
+
+#canvas-container {
+  position: fixed;
+  inset: 0;
+  cursor: grab;
+}
+
+#canvas-container:active {
+  cursor: grabbing;
+}
+
+/* HUD */
+.hud-top {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+  gap: 12px;
+}
+
+.panel {
+  background: rgba(15, 20, 36, 0.78);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(120, 150, 255, 0.22);
+  border-radius: 12px;
+  padding: 12px 16px;
+  pointer-events: auto;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+
+h1 {
+  font-size: 1.25rem;
+  letter-spacing: 1px;
+  color: #7df9ff;
+  margin-bottom: 4px;
+}
+
+.stats {
+  display: flex;
+  gap: 18px;
+  margin-top: 6px;
+}
+
+.stat-box {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: #8c9cc7;
+}
+
+.stat-value {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* Telemetry Panel */
+.telemetry {
+  max-width: 310px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.telemetry h2 {
+  font-size: 0.85rem;
+  color: #ffb86c;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.formula-row {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 3px 0;
+  gap: 10px;
+}
+
+.formula-name {
+  color: #9db0e0;
+}
+
+.formula-val {
+  font-family: monospace;
+  color: #7df9ff;
+  font-weight: 600;
+}
+
+.tier-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(80, 250, 123, 0.16);
+  color: #50fa7b;
+  border: 1px solid rgba(80, 250, 123, 0.35);
+}
+
+.tier-badge.warn {
+  background: rgba(255, 184, 108, 0.16);
+  color: #ffb86c;
+  border-color: rgba(255, 184, 108, 0.4);
+}
+
+.tier-badge.danger {
+  background: rgba(255, 85, 85, 0.18);
+  color: #ff6b6b;
+  border-color: rgba(255, 85, 85, 0.45);
+}
+
+/* Controls */
+.hud-bottom {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  width: 240px;
+}
+
+button {
+  background: rgba(30, 40, 72, 0.9);
+  color: #e6ecff;
+  border: 1px solid rgba(125, 249, 255, 0.25);
+  border-radius: 8px;
+  padding: 8px 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.08s, background 0.15s;
+}
+
+button:hover {
+  background: rgba(55, 74, 128, 0.95);
+}
+
+button:active {
+  transform: scale(0.95);
+}
+
+.btn-x {
+  border-color: #ff6b6b;
+  color: #ff9c9c;
+}
+
+.btn-y {
+  border-color: #50fa7b;
+  color: #8dffaa;
+}
+
+.btn-z {
+  border-color: #66b2ff;
+  color: #a3d1ff;
+}
+
+.btn-reset {
+  margin-top: 8px;
+  width: 100%;
+  background: rgba(255, 85, 85, 0.2);
+  border-color: rgba(255, 85, 85, 0.5);
+  color: #ff9e9e;
+}
+
+.legend {
+  font-size: 0.75rem;
+  color: #9db0e0;
+  line-height: 1.5;
+  max-width: 290px;
+}
+
+.legend b {
+  color: #fff;
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+
+/* Overlay */
+#overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 9, 16, 0.84);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  z-index: 20;
+  text-align: center;
+}
+
+#overlay.show {
+  display: flex;
+}
+
+#overlay h2 {
+  font-size: 2.4rem;
+  color: #ff6b6b;
+  margin-bottom: 10px;
+}
+
+#overlay p {
+  font-size: 1rem;
+  color: #c8d4f0;
+  margin-bottom: 20px;
+}
+
+#overlay button {
+  padding: 12px 28px;
+  font-size: 1rem;
+}
+
+#toast {
+  position: fixed;
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(255, 184, 108, 0.92);
+  color: #111;
+  font-weight: 700;
+  padding: 8px 18px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+  z-index: 15;
+}
+
+#toast.show {
+  opacity: 1;
+}
